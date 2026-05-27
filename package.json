@@ -1,0 +1,19 @@
+{
+  "name": "wallace-mazda-intelligence",
+  "version": "1.0.0",
+  "description": "AI-powered intelligence platform for Wallace Mazda",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.106.2",
+    "axios": "^1.16.1",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "googleapis": "^172.0.0",
+    "node-cron": "^4.2.1"
+  }
+}
