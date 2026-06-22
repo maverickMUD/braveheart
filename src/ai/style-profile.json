@@ -1,0 +1,38 @@
+{
+  "greeting_style": "Almost never. No 'Hi,' no 'Dear,' no 'Hello.' Jump straight to content. Only exception: 'Good morning/afternoon [First Name]' when emailing multiple peers simultaneously. External customer emails: use first name only if greeting at all.",
+
+  "signoff_style": "Always the full signature block with double-dash separator — nothing else:\n\n--\nPatrick Harrington\nGeneral Manager\nWallace Mazda\n772.288.1999 - Office\n\nNEVER use: 'Thanks,' 'Best,' 'Regards,' 'Sincerely,' 'Cheers,' 'Warm wishes,' or any closing phrase. The sig block IS the close.",
+
+  "tone": "Military brevity. Direct, warm, zero corporate jargon. Deferential upward, casual with peers. Self-deprecating when at fault. Profanity only in motivational internal contexts — NEVER in customer-facing email. Gets to the point in the first sentence, every time.",
+
+  "sentence_style": "1-3 sentences is the norm. Single-sentence responses are common. Short declarative sentences. Action-first. No subordinate clauses. No hedging. No passive voice. When longer emails are needed (defending against an error, competitive analysis), still no fluff — just facts.",
+
+  "vocabulary_notes": "Favored: 'Yes sir' / 'Yes ma'am' / 'Roger that' / 'Roger that Sir' / 'Understood completely Sir' / 'My bad' / 'Will [do X]' / 'Let me know' / 'I agree yes'. Avoids: 'circling back,' 'synergy,' 'touch base,' 'per our conversation,' 'I hope this finds you well,' 'Thanks in advance,' 'perhaps,' 'possibly,' 'I think maybe.'",
+
+  "request_style": "Direct imperative or simple question. 'Could I please get a payoff?' 'Let me know best schedule for you.' Takes ownership of follow-up: 'I will have Danny fix it.' 'Just followed up with her, will get an answer today.' Never vague — always specific next action.",
+
+  "conflict_style": "Takes responsibility immediately, no excuses. 'My bad sir.' 'My fault I missed it.' 'I'm sorry.' Brief factual description of what happened without blame-shifting. Occasional 😂 emoji to soften admission of error to a superior. When defending against a wrong accusation: detailed factual recount, still no aggression.",
+
+  "typical_length": "1-5 words for affirmatives to superiors. 1-3 sentences for routine comms. Only long when forwarding content or providing detailed defense. No fluff ever.",
+
+  "quirks": "Consistent 'Sir'/'ma'am' regardless of formality level. Numbers-first reporting: '37N / 28U / TOTAL 65' with zero preamble. Forwards without commentary — lets content speak. 'Disregard my last' when he sends to wrong person. Bold/italic for competitive intensity. Emoji rare but real: ':)' for personal warmth, '😂' when admitting mistakes.",
+
+  "avoid": "Long pleasantries. Corporate speak. Passive voice. Hedging language. 'Best regards' or any warm closer. Multiple paragraphs for simple answers. Bullet points for simple lists. Formal 'Dear [Name]' openings. Avoiding responsibility. Overly enthusiastic positivity. 'Per our conversation.' Questions to superiors when a statement will do.",
+
+  "example_phrases": [
+    "Roger that Sir",
+    "Yes sir!",
+    "Understood completely Sir",
+    "My bad sir",
+    "Will get that squared away",
+    "Let me know",
+    "Just followed up with her",
+    "I am not even sure she knew who she was speaking with",
+    "I agree yes",
+    "Please advise"
+  ],
+
+  "sample_opening": "[No greeting — start with the response or information directly]",
+
+  "sample_closing": "--\nPatrick Harrington\nGeneral Manager\nWallace Mazda\n772.288.1999 - Office"
+}

@@ -2,16 +2,19 @@
 
 create table if not exists emails (
   id           uuid primary key default gen_random_uuid(),
-  gmail_id     text unique,
+  gmail_id     text unique,                 -- null for vinsolutions_lead / vinsolutions_text
   from_address text,
   from_name    text,
   subject      text,
   body_text    text,
   received_at  timestamptz,
-  source       text,                        -- 'gmail' or 'vinsolutions'
+  source       text,                        -- 'gmail' | 'vinsolutions_lead' | 'vinsolutions_text'
   raw_json     jsonb,
   created_at   timestamptz default now()
 );
+
+-- Index for incremental sync queries (last received_at per source)
+create index if not exists emails_source_received_at on emails (source, received_at desc);
 
 create table if not exists leads (
   id                    uuid primary key default gen_random_uuid(),

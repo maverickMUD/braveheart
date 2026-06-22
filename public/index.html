@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wallace Mazda Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            mazda: { red: '#C0272D', dark: '#1a1a2e' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans">
+
+  <!-- Header -->
+  <header class="bg-mazda-dark border-b border-gray-800 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
+    <div class="flex items-center gap-4">
+      <div class="w-3 h-3 rounded-full bg-mazda-red flex-shrink-0"></div>
+      <h1 class="text-lg font-semibold tracking-wide">Wallace Mazda Intelligence</h1>
+      <!-- View toggle -->
+      <div class="flex items-center bg-gray-800 rounded-lg p-0.5 ml-2">
+        <button id="view-emails-btn" onclick="showView('emails')"
+          class="px-3 py-1 rounded-md text-sm font-medium transition text-white bg-gray-700">
+          📬 Emails
+        </button>
+        <button id="view-pipeline-btn" onclick="showView('pipeline')"
+          class="px-3 py-1 rounded-md text-sm font-medium transition text-gray-400 hover:text-white">
+          🚗 Pipeline
+        </button>
+        <button id="view-sales-btn" onclick="showView('sales')"
+          class="px-3 py-1 rounded-md text-sm font-medium transition text-gray-400 hover:text-white">
+          📊 Sales
+        </button>
+        <button id="view-equity-btn" onclick="showView('equity')"
+          class="px-3 py-1 rounded-md text-sm font-medium transition text-gray-400 hover:text-white">
+          🎯 Equity
+        </button>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 text-sm text-gray-400">
+      <span id="unread-badge" class="hidden bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-full"></span>
+      <button id="mark-all-read-btn" onclick="markAllRead()" class="hidden px-3 py-1 bg-indigo-900 hover:bg-indigo-800 text-indigo-300 rounded transition text-xs font-medium">Mark All Read</button>
+      <span id="last-updated">—</span>
+      <button id="refresh-btn" onclick="handleRefresh()" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 rounded text-gray-300 transition">↻ Refresh</button>
+    </div>
+  </header>
+
+  <!-- Summary Bar -->
+  <div id="filter-bar" class="border-b border-gray-800 px-6 py-3 flex items-center gap-6 text-sm">
+    <button onclick="setFilter('ALL')" id="tab-ALL" class="tab-btn font-medium text-white">All</button>
+    <button onclick="setFilter('HOT')" id="tab-HOT" class="tab-btn text-red-400">🔥 HOT <span id="count-HOT" class="ml-1 text-xs bg-red-900 px-1.5 py-0.5 rounded-full">0</span></button>
+    <button onclick="setFilter('HIGH')" id="tab-HIGH" class="tab-btn text-orange-400">⚡ HIGH <span id="count-HIGH" class="ml-1 text-xs bg-orange-900 px-1.5 py-0.5 rounded-full">0</span></button>
+    <button onclick="setFilter('MED')" id="tab-MED" class="tab-btn text-yellow-400">· MED <span id="count-MED" class="ml-1 text-xs bg-yellow-900 px-1.5 py-0.5 rounded-full">0</span></button>
+    <button onclick="setFilter('LOW')" id="tab-LOW" class="tab-btn text-gray-500">LOW <span id="count-LOW" class="ml-1 text-xs bg-gray-800 px-1.5 py-0.5 rounded-full">0</span></button>
+    <div class="ml-auto text-gray-500">
+      <span id="count-leads" class="text-green-400 font-medium">0</span> sales leads · <span id="count-total" class="text-gray-400">0</span> ranked
+    </div>
+  </div>
+
+  <!-- Email List -->
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-3" id="email-list">
+    <div class="text-center text-gray-600 py-20">Loading...</div>
+  </main>
+
+  <!-- Pipeline Panel (hidden by default) -->
+  <div id="pipeline-panel" class="hidden max-w-6xl mx-auto px-4 py-6 space-y-5">
+
+    <!-- Pipeline header bar -->
+    <div class="flex items-center justify-between flex-wrap gap-3">
+      <div class="flex items-center gap-3 flex-wrap" id="pipeline-stage-filters">
+        <!-- Stage filter buttons injected by JS -->
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">🔍</span>
+          <input id="pipeline-search" type="text" placeholder="Search name or vehicle…"
+            oninput="filterPipeline()"
+            class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded-lg pl-7 pr-3 py-1.5 focus:outline-none focus:border-gray-500 w-48" />
+        </div>
+        <select id="pipeline-salesperson-filter" onchange="filterPipeline()"
+          class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded-lg px-2 py-1.5 focus:outline-none">
+          <option value="">All Salespeople</option>
+        </select>
+        <span id="pipeline-last-updated" class="text-xs text-gray-600">—</span>
+        <button onclick="openImportModal()"
+          class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-400 text-xs transition border border-gray-700">📂 Import CSV</button>
+        <button onclick="loadPipelineData(true)"
+          class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-400 text-xs transition">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Stats bar -->
+    <div id="pipeline-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+    <!-- Loading state -->
+    <div id="pipeline-loading" class="text-center text-gray-500 py-16">
+      <div class="inline-block w-6 h-6 border-2 border-gray-600 border-t-mazda-red rounded-full animate-spin mb-3"></div>
+      <div class="text-sm">Loading pipeline from VinSolutions…</div>
+    </div>
+
+    <!-- Lead cards list -->
+    <div id="pipeline-list" class="hidden space-y-3"></div>
+
+    <!-- Empty state -->
+    <div id="pipeline-empty" class="hidden text-center py-16 text-gray-600">
+      <div class="text-4xl mb-3">🚗</div>
+      <div class="text-sm">No active leads found.</div>
+      <button onclick="openImportModal()"
+        class="mt-4 px-4 py-2 bg-mazda-red hover:bg-red-700 text-white text-sm font-semibold rounded-lg transition">
+        📂 Import VinSolutions CSV
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Lead Draft Modal -->
+  <div id="lead-draft-modal" class="hidden fixed inset-0 bg-black/80 z-30 flex items-center justify-center px-4"
+       onclick="closeLeadDraftModal(event)">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+         onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+        <div class="flex items-center gap-2">
+          <div class="w-1 h-5 bg-mazda-red rounded-full"></div>
+          <h2 class="text-sm font-bold text-gray-100">Draft Email</h2>
+        </div>
+        <button onclick="closeLeadDraftModal()" class="text-gray-500 hover:text-white text-xl">✕</button>
+      </div>
+      <div class="px-6 py-4 space-y-4">
+        <div class="flex gap-4 text-xs text-gray-500">
+          <span>To: <span id="lead-draft-to" class="text-gray-300 font-medium"></span></span>
+          <span>·</span>
+          <span>Vehicle: <span id="lead-draft-vehicle" class="text-gray-300"></span></span>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1 font-semibold uppercase tracking-wide">Subject</label>
+          <input id="lead-draft-subject" type="text"
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100 focus:outline-none focus:border-mazda-red">
+        </div>
+        <div>
+          <label class="block text-xs text-gray-500 mb-1 font-semibold uppercase tracking-wide">Body</label>
+          <textarea id="lead-draft-body" rows="12"
+            class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100 font-mono focus:outline-none focus:border-mazda-red resize-y"></textarea>
+        </div>
+        <div class="flex gap-3 pt-1">
+          <button onclick="openGmailCompose()"
+            class="flex-1 px-4 py-2 bg-mazda-red hover:bg-red-700 text-white text-sm font-bold rounded-lg transition">
+            Open in Gmail →
+          </button>
+          <button onclick="copyLeadDraft()"
+            class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg transition border border-gray-700">
+            📋 Copy
+          </button>
+          <button onclick="closeLeadDraftModal()"
+            class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-400 text-sm rounded-lg transition">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CSV Import Modal -->
+  <div id="import-modal" class="hidden fixed inset-0 bg-black/80 z-30 flex items-center justify-center px-4"
+       onclick="closeImportModal(event)">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+         onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+        <div class="flex items-center gap-2">
+          <div class="w-1 h-5 bg-mazda-red rounded-full"></div>
+          <h2 class="text-sm font-bold text-gray-100">Import Leads from VinSolutions CSV</h2>
+        </div>
+        <button onclick="closeImportModal()" class="text-gray-500 hover:text-white text-xl">✕</button>
+      </div>
+
+      <!-- Instructions -->
+      <div class="px-6 pt-4 pb-2">
+        <div class="bg-gray-800/60 border border-gray-700 rounded-xl p-4 text-xs text-gray-400 space-y-2 mb-4">
+          <div class="text-gray-300 font-semibold mb-2">How to export from VinSolutions:</div>
+          <div class="flex gap-2"><span class="text-mazda-red font-bold">1.</span> Open VinSolutions → <strong class="text-gray-300">Leads</strong> or <strong class="text-gray-300">Customers</strong></div>
+          <div class="flex gap-2"><span class="text-mazda-red font-bold">2.</span> Filter to the date range / status you want (e.g. last 90 days, status = Working)</div>
+          <div class="flex gap-2"><span class="text-mazda-red font-bold">3.</span> Click <strong class="text-gray-300">Export → Download CSV</strong> (or Export to Excel, then Save As CSV)</div>
+          <div class="flex gap-2"><span class="text-mazda-red font-bold">4.</span> Drop the file below — we handle the rest</div>
+        </div>
+
+        <!-- Drop zone -->
+        <div id="import-dropzone"
+          class="border-2 border-dashed border-gray-700 hover:border-mazda-red rounded-xl p-8 text-center cursor-pointer transition"
+          ondragover="event.preventDefault(); this.classList.add('border-mazda-red')"
+          ondragleave="this.classList.remove('border-mazda-red')"
+          ondrop="handleCSVDrop(event)"
+          onclick="document.getElementById('csv-file-input').click()">
+          <div class="text-3xl mb-2">📂</div>
+          <div class="text-sm text-gray-400">Drag &amp; drop your CSV here, or <span class="text-mazda-red font-semibold underline">click to browse</span></div>
+          <div class="text-xs text-gray-600 mt-1">Accepts .csv and .txt exports from VinSolutions</div>
+          <input type="file" id="csv-file-input" accept=".csv,.txt" class="hidden" onchange="handleCSVFileInput(this)">
+        </div>
+
+        <!-- Preview area -->
+        <div id="import-preview" class="hidden mt-4 space-y-3">
+          <div id="import-preview-info" class="text-sm text-gray-300"></div>
+          <div id="import-preview-table" class="overflow-x-auto bg-gray-800/50 rounded-xl border border-gray-700 max-h-48"></div>
+          <div class="flex gap-3 pt-2">
+            <button onclick="confirmImport()"
+              class="flex-1 px-4 py-2 bg-mazda-red hover:bg-red-700 text-white text-sm font-bold rounded-lg transition">
+              ✓ Import All Leads
+            </button>
+            <button onclick="resetImport()"
+              class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-400 text-sm rounded-lg transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Result -->
+        <div id="import-result" class="hidden mt-4"></div>
+      </div>
+      <div class="px-6 py-4"></div>
+    </div>
+  </div>
+
+  <!-- Sales Intelligence Panel (hidden by default) -->
+  <div id="sales-panel" class="hidden max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Sheet tabs -->
+    <div class="flex items-center gap-2 border-b border-gray-800 pb-3 flex-wrap">
+      <div id="sales-tabs" class="flex gap-2 flex-wrap"></div>
+      <div class="ml-auto flex items-center gap-2">
+        <span id="sales-last-updated" class="text-xs text-gray-600">—</span>
+        <button onclick="loadSalesData(true)" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 rounded text-gray-400 text-xs transition">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Auth prompt (shown when Drive not connected) -->
+    <div id="sales-auth-prompt" class="hidden bg-gray-900 border border-gray-700 rounded-xl p-8 text-center space-y-4">
+      <div class="text-4xl">🔗</div>
+      <div class="text-lg font-semibold text-gray-200">Connect Google Drive to see Sales Data</div>
+      <div class="text-sm text-gray-400 max-w-md mx-auto">
+        Your OAuth token doesn't have Google Drive / Sheets access yet. Run the re-auth to unlock your WAG sales spreadsheets.
+      </div>
+      <div class="bg-gray-800 rounded-lg p-4 text-left text-sm font-mono text-gray-300 max-w-lg mx-auto space-y-1">
+        <div class="text-gray-500 text-xs mb-2">In your terminal:</div>
+        <div>1. Revoke old token → <a href="https://myaccount.google.com/permissions" target="_blank" class="text-blue-400 underline">myaccount.google.com/permissions</a></div>
+        <div>2. <span class="text-green-400">node scripts/google-auth.js</span></div>
+        <div>3. Open the URL → approve Gmail + Drive</div>
+        <div>4. <span class="text-green-400">node scripts/google-auth.js PASTE_CODE</span></div>
+        <div>5. Update <span class="text-yellow-400">GMAIL_REFRESH_TOKEN</span> in .env</div>
+      </div>
+    </div>
+
+    <!-- Inventory alert (populated after load) -->
+    <div id="sales-inventory-alert"></div>
+
+    <!-- Loading spinner -->
+    <div id="sales-loading" class="text-center text-gray-500 py-16">
+      <div class="inline-block w-6 h-6 border-2 border-gray-600 border-t-blue-400 rounded-full animate-spin mb-3"></div>
+      <div class="text-sm">Loading sales data from Google Sheets…</div>
+    </div>
+
+    <!-- Metrics bar (populated after load) -->
+    <div id="sales-metrics" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+
+    <!-- Sheet content area -->
+    <div id="sales-content" class="hidden space-y-6">
+      <!-- 12-month history chart -->
+      <div id="history-chart-area" class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-gray-800/60">
+          <div class="flex items-center gap-2">
+            <div class="w-1 h-4 bg-mazda-red rounded-full"></div>
+            <div class="text-xs text-gray-300 uppercase tracking-wide font-bold">Mazda — 12-Month Trend</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="setHistoryMetric('units')"  id="hm-units"  class="text-xs px-3 py-1 rounded-md font-semibold bg-mazda-red text-white shadow">Units</button>
+            <button onclick="setHistoryMetric('pvr')"    id="hm-pvr"    class="text-xs px-3 py-1 rounded-md bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white transition">PVR</button>
+            <button onclick="setHistoryMetric('gross')"  id="hm-gross"  class="text-xs px-3 py-1 rounded-md bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white transition">Gross</button>
+          </div>
+        </div>
+        <div class="p-5">
+          <div id="history-loading" class="text-center text-gray-600 text-xs py-8">Loading 12-month history from Drive…</div>
+          <canvas id="history-chart" height="70" class="hidden"></canvas>
+        </div>
+      </div>
+
+      <!-- Per-sheet chart area (PVR comparison etc.) -->
+      <div id="sales-chart-area" class="hidden bg-gray-900 border border-gray-800 rounded-xl p-5">
+        <div class="text-xs text-gray-500 uppercase tracking-wide mb-4 font-semibold">Monthly Units — WAG Sales Report 2026</div>
+        <canvas id="sales-chart" height="80"></canvas>
+      </div>
+
+      <!-- Data table -->
+      <div id="sales-table-wrap" class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        <div id="sales-table-header" class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+          <span id="sales-table-title" class="text-sm font-semibold text-gray-200"></span>
+          <span id="sales-table-count" class="text-xs text-gray-500"></span>
+        </div>
+        <div id="sales-table-body" class="overflow-x-auto max-h-[60vh] overflow-y-auto">
+          <!-- table injected by JS -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Equity & Incentives Panel (hidden by default) -->
+  <div id="equity-panel" class="hidden max-w-6xl mx-auto px-4 py-6 space-y-5">
+
+    <!-- Worklist hero -->
+    <div id="equity-worklist" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+    <!-- Header / filters -->
+    <div class="flex items-center justify-between flex-wrap gap-3">
+      <div class="flex items-center gap-1.5 flex-wrap" id="equity-tier-filters">
+        <!-- tier buttons injected by JS -->
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">🔍</span>
+          <input id="equity-search" type="text" placeholder="Name, model, code…" oninput="filterEquity()"
+            class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded-lg pl-7 pr-3 py-1.5 focus:outline-none focus:border-gray-500 w-44" />
+        </div>
+        <select id="equity-segment-filter" onchange="filterEquity()"
+          class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded-lg px-2 py-1.5 focus:outline-none">
+          <option value="">All segments</option>
+        </select>
+        <label class="flex items-center gap-1.5 text-xs text-gray-400 cursor-pointer select-none">
+          <input id="equity-orphan-only" type="checkbox" onchange="filterEquity()" class="accent-mazda-red"> Orphans
+        </label>
+        <span id="equity-last-updated" class="text-xs text-gray-600">—</span>
+        <button onclick="openEquityImport()" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-400 text-xs transition border border-gray-700">📂 Import Mastermind CSV</button>
+        <button onclick="loadEquityData(true)" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-400 text-xs transition">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="equity-loading" class="text-center text-gray-500 py-16">
+      <div class="inline-block w-6 h-6 border-2 border-gray-600 border-t-mazda-red rounded-full animate-spin mb-3"></div>
+      <div class="text-sm">Loading equity prospects…</div>
+    </div>
+
+    <!-- List -->
+    <div id="equity-list" class="hidden space-y-3"></div>
+
+    <!-- Empty -->
+    <div id="equity-empty" class="hidden text-center py-16 text-gray-600">
+      <div class="text-4xl mb-3">🎯</div>
+      <div class="text-sm">No prospects yet. Import a Mastermind loyalty or private-incentive CSV to begin.</div>
+      <button onclick="openEquityImport()" class="mt-4 px-4 py-2 bg-mazda-red hover:bg-red-700 text-white text-sm font-semibold rounded-lg transition">📂 Import Mastermind CSV</button>
+    </div>
+  </div>
+
+  <!-- Equity Import Modal -->
+  <div id="equity-import-modal" class="hidden fixed inset-0 bg-black/80 z-30 flex items-center justify-center px-4" onclick="closeEquityImport(event)">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+        <div class="flex items-center gap-2">
+          <div class="w-1 h-5 bg-mazda-red rounded-full"></div>
+          <h2 class="text-sm font-bold text-gray-100">Import Automotive Mastermind CSV</h2>
+        </div>
+        <button onclick="closeEquityImport()" class="text-gray-500 hover:text-white text-xl">✕</button>
+      </div>
+      <div class="px-6 pt-4 pb-6">
+        <div class="bg-gray-800/60 border border-gray-700 rounded-xl p-4 text-xs text-gray-400 mb-4">
+          Drop either a <strong class="text-gray-300">Loyalty/equity</strong> export (BPS, replacement vehicle, payments) or a
+          <strong class="text-gray-300">Private Incentives</strong> export (redemption codes, expiration). The layout is detected
+          automatically and customers on both lists are merged.
+        </div>
+        <div id="equity-dropzone"
+          class="border-2 border-dashed border-gray-700 hover:border-mazda-red rounded-xl p-8 text-center cursor-pointer transition"
+          ondragover="event.preventDefault(); this.classList.add('border-mazda-red')"
+          ondragleave="this.classList.remove('border-mazda-red')"
+          ondrop="handleEquityDrop(event)"
+          onclick="document.getElementById('equity-file-input').click()">
+          <div class="text-3xl mb-2">📂</div>
+          <div class="text-sm text-gray-400">Drag &amp; drop CSV here, or <span class="text-mazda-red font-semibold underline">click to browse</span></div>
+          <input type="file" id="equity-file-input" accept=".csv,.txt" class="hidden" onchange="handleEquityFileInput(this)">
+        </div>
+        <div id="equity-import-preview" class="hidden mt-4 space-y-3">
+          <div id="equity-import-info" class="text-sm text-gray-300"></div>
+          <div class="flex gap-3 pt-2">
+            <button onclick="confirmEquityImport()" class="flex-1 px-4 py-2 bg-mazda-red hover:bg-red-700 text-white text-sm font-bold rounded-lg transition">✓ Import</button>
+            <button onclick="resetEquityImport()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-400 text-sm rounded-lg transition">Clear</button>
+          </div>
+        </div>
+        <div id="equity-import-result" class="hidden mt-4"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Run Stats Sidebar toggle placeholder -->
+  <div id="detail-panel" class="hidden fixed inset-0 bg-black/70 z-20 flex items-start justify-center pt-16 px-4" onclick="closeDetail(event)">
+    <div class="bg-gray-900 border border-gray-700 rounded-xl max-w-2xl w-full max-h-[80vh] overflow-y-auto p-6 relative" onclick="event.stopPropagation()">
+      <button onclick="closeDetail()" class="absolute top-4 right-4 text-gray-500 hover:text-white text-xl">✕</button>
+      <div id="detail-content"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
