@@ -44,6 +44,10 @@
           class="px-3 py-1 rounded-md text-sm font-medium transition text-gray-400 hover:text-white">
           🎯 Equity
         </button>
+        <button id="view-inventory-btn" onclick="showView('inventory')"
+          class="px-3 py-1 rounded-md text-sm font-medium transition text-gray-400 hover:text-white">
+          🚗 Inventory
+        </button>
       </div>
     </div>
     <div class="flex items-center gap-3 text-sm text-gray-400">
@@ -255,6 +259,37 @@
       <div class="text-sm">No prospects yet. Import a Mastermind loyalty or private-incentive CSV to begin.</div>
       <button onclick="openEquityImport()" class="mt-4 px-4 py-2 bg-mazda-red hover:bg-red-700 text-white text-sm font-semibold rounded-lg transition">📂 Import Mastermind CSV</button>
     </div>
+  </div>
+
+  <!-- Inventory (live new cars off the dealer site) -->
+  <div id="inventory-panel" class="hidden max-w-7xl mx-auto px-4 py-6 space-y-5">
+
+    <!-- Stat tiles -->
+    <div id="inventory-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+    <!-- Filters -->
+    <div class="flex items-center justify-between flex-wrap gap-3">
+      <div id="inventory-model-chips" class="flex items-center gap-1.5 flex-wrap"></div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">🔍</span>
+          <input id="inventory-search" type="text" placeholder="Model, color, stock, VIN…" oninput="filterInventory()"
+            class="bg-gray-800 border border-gray-700 text-gray-300 text-xs rounded-lg pl-7 pr-3 py-1.5 focus:outline-none focus:border-gray-500 w-48" />
+        </div>
+        <span id="inventory-last-updated" class="text-xs text-gray-600">—</span>
+        <button onclick="refreshInventoryNow(this)"
+          class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-400 text-xs transition border border-gray-700">↻ Re-pull lot</button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="inventory-loading" class="text-center text-gray-500 py-16">
+      <div class="inline-block w-6 h-6 border-2 border-gray-600 border-t-mazda-red rounded-full animate-spin mb-3"></div>
+      <div class="text-sm">Loading inventory from the dealer site…</div>
+    </div>
+
+    <!-- Vehicle grid -->
+    <div id="inventory-list" class="hidden"></div>
   </div>
 
   <!-- ════════════════════════════ OVERLAYS ════════════════════════════ -->

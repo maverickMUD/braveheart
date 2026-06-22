@@ -329,6 +329,7 @@ async function openDetail(id) {
 
   try {
     const email = await fetch(`/api/emails/${id}`).then(r => r.json());
+    window._detailEmail = email;   // stash for the GM CTA author
     const r = email.ranking ?? {};
     const p = PRIORITY_STYLES[r.priority_label] ?? PRIORITY_STYLES.LOW;
     const actions = email.actions ?? [];
@@ -342,6 +343,11 @@ async function openDetail(id) {
       <h2 class="text-lg font-semibold">${email.subject || '(no subject)'}</h2>
       <div class="text-sm text-gray-400">From: ${email.from_name || ''} &lt;${email.from_address || ''}&gt;</div>
       <div class="text-xs text-gray-600">${fmt(email.received_at)} · ${email.source}</div>
+      ${email.from_address && !(email.from_address || '').toLowerCase().includes('@wallaceautogroup.net') ? `
+      <button onclick="draftGmCtaFromDetail(this)"
+        class="text-xs px-3 py-1.5 bg-mazda-red hover:bg-red-700 text-white rounded-lg font-semibold transition">
+        ✍ Draft GM CTA — inventory-aware
+      </button>` : ''}
 
       ${r.ai_summary ? `
       <div class="bg-gray-800 rounded-lg p-4">
@@ -400,10 +406,11 @@ function showView(view) {
   currentView = view;
 
   const panels = {
-    emails:   document.getElementById('email-list'),
-    pipeline: document.getElementById('pipeline-panel'),
-    sales:    document.getElementById('sales-panel'),
-    equity:   document.getElementById('equity-panel'),
+    emails:    document.getElementById('email-list'),
+    pipeline:  document.getElementById('pipeline-panel'),
+    sales:     document.getElementById('sales-panel'),
+    equity:    document.getElementById('equity-panel'),
+    inventory: document.getElementById('inventory-panel'),
   };
   const filterBar   = document.getElementById('filter-bar');
   const emailsTools = document.getElementById('emails-header-tools');
@@ -414,7 +421,7 @@ function showView(view) {
   emailsTools?.classList.add('hidden');
 
   // Reset all nav buttons
-  ['emails', 'pipeline', 'sales', 'equity'].forEach(v => {
+  ['emails', 'pipeline', 'sales', 'equity', 'inventory'].forEach(v => {
     const btn = document.getElementById(`view-${v}-btn`);
     btn?.classList.remove('bg-gray-700', 'text-white');
     btn?.classList.add('text-gray-400');
@@ -435,13 +442,16 @@ function showView(view) {
     if (!salesDataCache) loadSalesData();
   } else if (view === 'equity') {
     if (!equityCache) loadEquityData();
+  } else if (view === 'inventory') {
+    if (!inventoryCache) loadInventoryData();
   }
 }
 
 function handleRefresh() {
   if (currentView === 'sales')    loadSalesData(true);
-  else if (currentView === 'pipeline') loadPipelineData(true);
-  else if (currentView === 'equity')   loadEquityData(true);
+  else if (currentView === 'pipeline')  loadPipelineData(true);
+  else if (currentView === 'equity')    loadEquityData(true);
+  else if (currentView === 'inventory') loadInventoryData(true);
   else loadEmails();
 }
 
@@ -797,6 +807,9 @@ function renderLeadCard(lead) {
   const meta  = STAGE_META[stage] ?? STAGE_META.new;
   const name  = lead.customer_name || 'Unknown Customer';
   const vehicle = lead.vehicle_interest || 'Vehicle TBD';
+  // Entity-encode the JSON so quotes in name/email can't break the onclick attribute.
+  const gmCtaCtx = JSON.stringify({ to: lead.customer_email, to_name: name, source: 'lead', stated_interest: lead.vehicle_interest || vehicle })
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const daysOld  = lead.daysInPipeline ?? 0;
   const daysSince = lead.daysSinceActivity ?? daysOld;
@@ -852,6 +865,10 @@ function renderLeadCard(lead) {
           <button onclick="draftLeadEmail(${JSON.stringify(lead.id)}, ${JSON.stringify(name)}, ${JSON.stringify(lead.customer_email)}, ${JSON.stringify(vehicle)}, this)"
             class="text-xs px-2.5 py-1.5 bg-mazda-red hover:bg-red-700 text-white rounded-lg transition font-semibold whitespace-nowrap">
             ✍ Draft Email
+          </button>
+          <button onclick="draftGmCta(${gmCtaCtx}, this)"
+            class="text-xs px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white rounded-lg transition border border-gray-700 whitespace-nowrap">
+            🎯 GM CTA
           </button>` : `<span class="text-xs text-gray-700 italic">No email on file</span>`}
           ${vinUrl ? `
           <a href="${vinUrl}" target="_blank"
@@ -2051,6 +2068,152 @@ function resetEquityImport() {
   document.getElementById('equity-import-result')?.classList.add('hidden');
   document.getElementById('equity-import-info').textContent = '';
   const fi = document.getElementById('equity-file-input'); if (fi) fi.value = '';
+}
+
+// ─── GM CTA (inventory-aware, one-click draft) ────────────────────────────────
+// Authors a General-Manager-level CTA from a customer's own context + live
+// inventory, then opens the existing draft modal. Never sends (human sends).
+
+async function draftGmCta(ctx, btn) {
+  const orig = btn ? btn.textContent : null;
+  if (btn) { btn.textContent = '⏳ Writing…'; btn.disabled = true; }
+  try {
+    const res = await fetch('/api/cta/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ctx),
+    }).then(r => r.json());
+    if (res.error) throw new Error(res.error);
+
+    const matchNote = (res.matches && res.matches.length)
+      ? res.matches.slice(0, 2).map(m => m.display_name).join('  ·  ')
+      : 'no exact match — offer to source it';
+    showLeadDraftModal({
+      name: res.to_name || ctx.to_name, email: res.to || ctx.to,
+      vehicle: matchNote, subject: res.subject, body: res.body,
+    });
+    if (btn) { btn.textContent = '✓ CTA Ready'; setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2500); }
+  } catch (err) {
+    if (btn) { btn.textContent = '⚠ Failed'; btn.disabled = false; setTimeout(() => { btn.textContent = orig; }, 3000); }
+    alert('GM CTA failed: ' + err.message);
+  }
+}
+
+function draftGmCtaFromDetail(btn) {
+  const e = window._detailEmail;
+  if (!e) return;
+  draftGmCta({
+    to: e.from_address,
+    to_name: e.from_name || e.from_address,
+    source: 'email',
+    message: `${e.subject || ''}\n\n${(e.body_text || '').slice(0, 1500)}`,
+  }, btn);
+}
+
+// ─── Inventory View (live new-car inventory off the dealer site) ───────────────
+
+let inventoryCache    = null;   // { vehicles, stats }
+let inventoryModelFilter = null;
+
+async function loadInventoryData(force = false) {
+  if (inventoryCache && !force) { renderInventory(); return; }
+  document.getElementById('inventory-loading')?.classList.remove('hidden');
+  document.getElementById('inventory-list')?.classList.add('hidden');
+  try {
+    const [listRes, stats] = await Promise.all([
+      fetch('/api/inventory?limit=500').then(r => r.json()),
+      fetch('/api/inventory/stats').then(r => r.json()),
+    ]);
+    inventoryCache = { vehicles: listRes.vehicles ?? [], stats };
+    const ts = stats.fetchedAt ? new Date(stats.fetchedAt).toLocaleTimeString() : '—';
+    document.getElementById('inventory-last-updated').textContent = 'Lot synced ' + ts;
+    renderInventory();
+  } catch (err) {
+    document.getElementById('inventory-loading').innerHTML =
+      `<div class="text-red-400 text-sm">Failed to load inventory: ${err.message}</div>`;
+  }
+}
+
+async function refreshInventoryNow(btn) {
+  if (btn) { btn.textContent = '⏳ Pulling…'; btn.disabled = true; }
+  try {
+    await fetch('/api/inventory/refresh', { method: 'POST' });
+    inventoryCache = null;
+    await loadInventoryData(true);
+  } finally {
+    if (btn) { btn.textContent = '↻ Re-pull lot'; btn.disabled = false; }
+  }
+}
+
+function renderInventory() {
+  document.getElementById('inventory-loading')?.classList.add('hidden');
+  const { vehicles, stats } = inventoryCache;
+
+  // Stat tiles
+  const statsEl = document.getElementById('inventory-stats');
+  if (statsEl) statsEl.innerHTML = [
+    { big: stats.totalCount ?? vehicles.length, sub: 'on the lot', color: 'text-gray-100' },
+    { big: stats.inStock ?? '—', sub: 'in stock', color: 'text-green-400' },
+    { big: stats.inTransit ?? '—', sub: 'in transit', color: 'text-blue-400' },
+    { big: Object.keys(stats.byModel ?? {}).length, sub: 'models', color: 'text-mazda-red' },
+  ].map(s => `
+    <div class="bg-gray-900 border border-gray-800 rounded-xl p-3 text-center">
+      <div class="text-2xl font-bold ${s.color} tabular-nums">${s.big}</div>
+      <div class="text-xs text-gray-500 mt-0.5">${s.sub}</div>
+    </div>`).join('');
+
+  // Model filter chips
+  const chipsEl = document.getElementById('inventory-model-chips');
+  if (chipsEl) {
+    const models = Object.entries(stats.byModel ?? {}).sort((a, b) => b[1] - a[1]);
+    chipsEl.innerHTML = `<button onclick="setInventoryModel(null)"
+        class="text-xs px-2.5 py-1 rounded-lg font-semibold border transition ${inventoryModelFilter == null ? 'bg-mazda-red text-white border-mazda-red' : 'bg-gray-800 text-gray-400 border-gray-700 hover:text-white'}">All</button>`
+      + models.map(([m, n]) => `<button onclick="setInventoryModel('${m.replace(/'/g, "\\'")}')"
+        class="text-xs px-2.5 py-1 rounded-lg font-semibold border transition ${inventoryModelFilter === m ? 'bg-mazda-red text-white border-mazda-red' : 'bg-gray-800 text-gray-400 border-gray-700 hover:text-white'}">${m} <span class="opacity-70">${n}</span></button>`).join('');
+  }
+
+  filterInventory();
+}
+
+function setInventoryModel(m) { inventoryModelFilter = m; renderInventory(); }
+
+function filterInventory() {
+  if (!inventoryCache) return;
+  const search = (document.getElementById('inventory-search')?.value ?? '').trim().toLowerCase();
+  let rows = inventoryCache.vehicles.slice();
+  if (inventoryModelFilter) rows = rows.filter(v => v.model === inventoryModelFilter);
+  if (search) rows = rows.filter(v =>
+    `${v.display_name} ${v.ext_color} ${v.stock_number} ${v.vin}`.toLowerCase().includes(search));
+
+  const listEl = document.getElementById('inventory-list');
+  const total = inventoryCache.vehicles.length;
+  const countLine = `<div class="text-xs text-gray-500 mb-1">${rows.length} of ${total} vehicles</div>`;
+  listEl.innerHTML = countLine + `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${rows.map(renderVehicleCard).join('')}</div>`;
+  listEl.classList.remove('hidden');
+}
+
+function renderVehicleCard(v) {
+  const statusBadge = v.in_stock
+    ? '<span class="bg-green-950/60 border border-green-700/50 text-green-400 text-xs px-2 py-0.5 rounded-full font-semibold">In stock</span>'
+    : v.in_transit
+    ? '<span class="bg-blue-950/60 border border-blue-700/50 text-blue-300 text-xs px-2 py-0.5 rounded-full font-semibold">In transit</span>'
+    : '<span class="text-xs text-gray-600">—</span>';
+  return `
+  <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden hover:border-gray-700 transition">
+    ${v.image_url ? `<a href="${v.vdp_url || '#'}" target="_blank"><img src="${v.image_url}" alt="" loading="lazy" class="w-full h-36 object-cover bg-gray-800"></a>` : ''}
+    <div class="p-3 space-y-1.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="text-sm font-bold text-gray-100 leading-tight">${v.display_name}</div>
+        ${statusBadge}
+      </div>
+      <div class="text-xs text-gray-500">${v.ext_color || ''}${v.int_color ? ` · ${v.int_color}` : ''}</div>
+      <div class="flex items-center justify-between pt-1">
+        <div class="text-sm font-semibold text-gray-200">${v.price ? '$' + Number(v.price).toLocaleString() : '—'}<span class="text-xs text-gray-600 font-normal"> MSRP</span></div>
+        <div class="text-xs text-gray-600 font-mono">${v.stock_number || ''}</div>
+      </div>
+      ${v.vdp_url ? `<a href="${v.vdp_url}" target="_blank" class="block text-center text-xs px-2 py-1 mt-1 bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white rounded-lg transition border border-gray-700">View on site ↗</a>` : ''}
+    </div>
+  </div>`;
 }
 
 loadEmails();
