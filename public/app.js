@@ -405,11 +405,13 @@ function showView(view) {
     sales:    document.getElementById('sales-panel'),
     equity:   document.getElementById('equity-panel'),
   };
-  const filterBar = document.getElementById('filter-bar');
+  const filterBar   = document.getElementById('filter-bar');
+  const emailsTools = document.getElementById('emails-header-tools');
 
-  // Hide all panels
+  // Hide all panels + email-only chrome
   Object.values(panels).forEach(el => el?.classList.add('hidden'));
   filterBar?.classList.add('hidden');
+  emailsTools?.classList.add('hidden');
 
   // Reset all nav buttons
   ['emails', 'pipeline', 'sales', 'equity'].forEach(v => {
@@ -426,6 +428,7 @@ function showView(view) {
 
   if (view === 'emails') {
     filterBar?.classList.remove('hidden');
+    emailsTools?.classList.remove('hidden');
   } else if (view === 'pipeline') {
     if (!pipelineCache) loadPipelineData();
   } else if (view === 'sales') {
@@ -480,26 +483,6 @@ async function loadPipelineData(forceRefresh = false) {
   } catch (err) {
     document.getElementById('pipeline-loading').innerHTML =
       `<div class="text-red-400 text-sm">Failed to load pipeline: ${err.message}</div>`;
-  }
-}
-
-async function syncPipelineNow() {
-  const btn = document.querySelector('[onclick="syncPipelineNow()"]');
-  if (btn) { btn.textContent = '⏳ Syncing…'; btn.disabled = true; }
-  try {
-    const result = await fetch('/api/pipeline/sync', { method: 'POST' }).then(r => r.json());
-    if (result.error && /api key|no api/i.test(result.error)) {
-      // No API key — fall through to CSV import
-      if (btn) { btn.textContent = '⚡ Sync Now'; btn.disabled = false; }
-      openImportModal();
-      return;
-    }
-    if (btn) { btn.textContent = `✓ ${result.fetched ?? 0} leads`; btn.disabled = false; }
-    await loadPipelineData(true);
-    setTimeout(() => { if (btn) btn.textContent = '⚡ Sync Now'; }, 3000);
-  } catch (err) {
-    if (btn) { btn.textContent = '⚡ Sync Now'; btn.disabled = false; }
-    alert('Sync failed: ' + err.message);
   }
 }
 
@@ -1708,72 +1691,6 @@ function renderGrossChart(sheet) {
       scales: {
         x: { ticks: { color: '#6b7280', font: { size: 10 } }, grid: { display: false }, border: { display: false } },
         y: { ticks: { color: '#6b7280', font: { size: 10 }, callback: v => '$' + Math.round(v).toLocaleString() }, grid: { color: '#1f2937' }, border: { display: false }, beginAtZero: false },
-      },
-    },
-  });
-}
-
-function renderSalesChart(sheet) {
-  const chartArea = document.getElementById('sales-chart-area');
-  const canvas = document.getElementById('sales-chart');
-
-  // Try to find month + units columns (flexible matching)
-  const headers = sheet.headers;
-  const monthCol = headers.find(h =>
-    /month|period|date/i.test(h)
-  );
-  const unitsCol = headers.find(h =>
-    /unit|sold|total|count|deal/i.test(h) && !/gross|profit|revenue|finance/i.test(h)
-  );
-
-  if (!monthCol || !unitsCol) {
-    chartArea?.classList.add('hidden');
-    return;
-  }
-
-  chartArea?.classList.remove('hidden');
-
-  const labels = sheet.rows.map(r => String(r[monthCol] ?? ''));
-  const values = sheet.rows.map(r => {
-    const v = r[unitsCol];
-    return v != null && !isNaN(Number(v)) ? Number(v) : 0;
-  });
-
-  if (salesChart) { salesChart.destroy(); salesChart = null; }
-
-  salesChart = new Chart(canvas, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        label: unitsCol,
-        data: values,
-        backgroundColor: 'rgba(59, 130, 246, 0.6)',
-        borderColor: 'rgba(59, 130, 246, 1)',
-        borderWidth: 1,
-        borderRadius: 4,
-      }],
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: ctx => ` ${ctx.parsed.y} ${unitsCol}`,
-          },
-        },
-      },
-      scales: {
-        x: {
-          ticks: { color: '#9ca3af', font: { size: 11 } },
-          grid: { color: '#1f2937' },
-        },
-        y: {
-          ticks: { color: '#9ca3af', font: { size: 11 } },
-          grid: { color: '#1f2937' },
-          beginAtZero: true,
-        },
       },
     },
   });
